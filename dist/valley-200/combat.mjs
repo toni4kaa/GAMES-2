@@ -1,12 +1,27 @@
 // Fixed-step lane combat. All simulation coordinates remain (x, 0, z).
-import {PlanarWorld,xy,dist} from './gameplay.mjs?v=200.9';
-import {StealthSystem} from './stealth.mjs?v=200.9';
+import {PlanarWorld,xy,dist} from './gameplay.mjs?v=200.10';
+import {StealthSystem} from './stealth.mjs?v=200.10';
 export const UNIT_STATS=Object.freeze({Guard:{hp:640,damage:36,speed:4.1,range:2.8,detect:11,period:1.05,radius:.48},Caster:{hp:360,damage:44,speed:4.1,range:8,detect:12,period:1.35,radius:.42},Siege:{hp:1000,damage:65,speed:3.8,range:9.5,detect:13,period:1.8,radius:.85,buildingMultiplier:2.3}});
 export const NEUTRAL_STATS=Object.freeze({MagmaGuardian:{hp:1700,damage:75,respawn:100},AzureGolem:{hp:1600,damage:65,respawn:100},MoonWolf:{hp:920,damage:48,respawn:65},StoneCentipede:{hp:1100,damage:50,respawn:75},RiftWraith:{hp:700,damage:42,respawn:65},CrystalCrab:{hp:1900,damage:60,respawn:75},Watcher:{hp:1000,damage:38,respawn:90},RiftRay:{hp:1100,damage:42,respawn:90},SolarColossus:{hp:12000,damage:140,respawn:180},NightLeviathan:{hp:18000,damage:180,respawn:240}});
 const EPS=1e-7,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),copy=p=>({x:p.x,y:0,z:p.z});
 export class LaneRoute{
  constructor(points){this.points=points.map(p=>p.x===undefined?xy(p):copy(p));this.distances=[0];for(let i=1;i<this.points.length;i++)this.distances.push(this.distances.at(-1)+dist(this.points[i-1],this.points[i]));this.length=this.distances.at(-1);}
- at(s){s=clamp(s,0,this.length);let i=1;while(i<this.points.length-1&&this.distances[i]<s)i++;const a=this.points[i-1],b=this.points[i],length=this.distances[i]-this.distances[i-1],f=length?(s-this.distances[i-1])/length:0;return {x:a.x+(b.x-a.x)*f,y:0,z:a.z+(b.z-a.z)*f,dx:(b.x-a.x)/(length||1),dz:(b.z-a.z)/(length||1)};}
+ at(s){
+  s=clamp(s,0,this.length);
+  let i=1;
+  while(i<this.points.length-1&&this.distances[i]<s)i++;
+  const a=this.points[i-1],b=this.points[i];
+  const length=this.distances[i]-this.distances[i-1],f=length?(s-this.distances[i-1])/length:0;
+  // Interpolate adjoining vertex tangents so lane reversal uses the same
+  // formation offset even when samples fall on opposite sides of a vertex.
+  const before=this.points[Math.max(0,i-2)],after=this.points[Math.min(this.points.length-1,i+1)];
+  const first=Math.hypot(b.x-before.x,b.z-before.z)||1;
+  const last=Math.hypot(after.x-a.x,after.z-a.z)||1;
+  const dx=(b.x-before.x)/first*(1-f)+(after.x-a.x)/last*f;
+  const dz=(b.z-before.z)/first*(1-f)+(after.z-a.z)/last*f;
+  const tangent=Math.hypot(dx,dz)||1;
+  return {x:a.x+(b.x-a.x)*f,y:0,z:a.z+(b.z-a.z)*f,dx:dx/tangent,dz:dz/tangent};
+ }
  project(p){let best={distance:Infinity,s:0};for(let i=1;i<this.points.length;i++){const a=this.points[i-1],b=this.points[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),f=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/(l*l||1),0,1),d=Math.hypot(p.x-a.x-dx*f,p.z-a.z-dz*f);if(d<best.distance)best={distance:d,s:this.distances[i-1]+l*f};}return best;}
 }
 export const waveComposition=(number,time)=>['Guard','Guard','Caster',...(time>=600-EPS||number%3===0?['Siege']:[])];

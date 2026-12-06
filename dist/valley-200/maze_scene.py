@@ -212,7 +212,7 @@ def make_mass(ctx,plan):
  import numpy as np
  axis,field=plan.field(-97,97,1);field=field-.28
  # Rock masses stop at the dry lip; the recessed river remains open water.
- x=axis[None,:];z=axis[:,None];dry=(np.abs(x-z)/math.sqrt(2)-7.5);limit=95-np.maximum(np.abs(x),np.abs(z))
+ x=axis[None,:];z=axis[:,None];dry=np.maximum(np.abs(x-z)/math.sqrt(2)-7.5,(np.abs(x+z)-2*mp.RIVER_END)/math.sqrt(2));limit=95-np.maximum(np.abs(x),np.abs(z))
  field=np.minimum(field,np.minimum(dry,limit))
  verts=[];faces=[];cache={};eligible=0
  def vert(x,z):
@@ -284,7 +284,7 @@ def create_forest(ctx):
 def export_layout(ctx,validation):
  old=G['_old_export'];old(ctx,validation);p=ctx.cfg.output/'ValleyOfShards.layout.json';data=json.loads(p.read_text())
  def sample(r):return [{'X':q[0],'Y':q[1]} for q in curve(r)]
- data['generator_version']='5.2';data['forest_paths']=[sample(r) for r in G['FOREST_PATHS']];data['bush_access_paths']=[sample(r) for r in G['BUSH_ACCESS']]
+ data['generator_version']='5.3';data['forest_paths']=[sample(r) for r in G['FOREST_PATHS']];data['bush_access_paths']=[sample(r) for r in G['BUSH_ACCESS']]
  data['tower_passages']=[{'team':t,'lane':lane,'tier':tier,'points':sample(r),'width':mp.TRAIL_WIDTH} for t,lane,tier,r in G['TOWER_PASSAGES']]
  data['boss_approaches']=[{'boss':i//2,'points':sample(r),'width':4} for i,r in enumerate(G['BOSS_APPROACHES'])]
  data['mountain_routes']=[{'points':sample(r),'width':mp.MOUNTAIN_WIDTH} for r in G['MOUNTAIN_ROUTES']]
@@ -296,7 +296,7 @@ def export_layout(ctx,validation):
  for c in data['camps']:c['radius']=mp.CAMP_RADII[(c['id']-1)%6+1]
  data['clearing_radius']=mp.BATTLE_RADIUS;data['forest_path_width']=mp.TRAIL_WIDTH
  data['rooms']=mp.ROOMS_BLUE+mp.mirrored_rooms();data['surface_specs']=ctx.surface_plan.specs
- data['groves']=ctx.registry['groves'];data['shore_walls']=ctx.registry['shore_walls'];data['colliders']+=ctx.registry['maze_colliders'];data['maze']={'generation':'readable_2008','forest_mass_meshes':2,'covered_cells':ctx.registry['mass_cells'],'tree_count':len(ctx.registry['trees']),'previous_tree_count':868,'grove_size':[3,6],'door_width':mp.DOOR_HALF_WIDTH*2,'no_open_grass':True}
+ data['groves']=ctx.registry['groves'];data['shore_walls']=ctx.registry['shore_walls'];data['colliders']+=ctx.registry['maze_colliders'];data['maze']={'generation':'rotational_2010','forest_mass_meshes':2,'covered_cells':ctx.registry['mass_cells'],'tree_count':len(ctx.registry['trees']),'previous_tree_count':868,'grove_size':[3,5],'door_width':mp.DOOR_HALF_WIDTH*2,'no_open_grass':True}
  print('BAKING MAZE NAVIGATION',flush=True);data['navigation']=mp.bake_navigation(data);p.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')));print('MAZE NAV BAKED',data['navigation']['count'],'x',data['navigation']['count'],data['navigation']['walkable_cells'],'walkable cells',flush=True)
 
 def install(g):

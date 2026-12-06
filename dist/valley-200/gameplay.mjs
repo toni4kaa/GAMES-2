@@ -1,7 +1,7 @@
 // Planar map simulation. Every logical hero/projectile is (x, 0, z); render elevation is separate.
-import {SpatialIndex,shapeContains,decodeRuns} from './navigation-shapes.mjs?v=200.9';
-import {StealthBush,bushDistance} from './stealth.mjs?v=200.9';
-import {MapState} from './model.mjs?v=200.9';
+import {SpatialIndex,shapeContains,decodeRuns} from './navigation-shapes.mjs?v=200.10';
+import {StealthBush,bushDistance} from './stealth.mjs?v=200.10';
+import {MapState} from './model.mjs?v=200.10';
 export const RULES=Object.freeze({hz:30,heroRadius:.6,heroSpeed:8,heroHealth:1200,heroMana:500,fountainRadius:6.6,healHP:300,healMana:180,bridgeStart:120,bridgePeriod:120,bridgeWarning:15,ejectDuration:.65,crystalHP:24,meleeCrystalDamage:4,rangedCrystalDamage:3,crystalRespawn:60,meleeRange:3.2,rangedRange:9,attackPeriod:.55,projectileSpeed:22});
 const SQRT2=Math.SQRT2,EPS=1e-7;
 export const xy=p=>({x:p.X??p[0],y:0,z:-(p.Y??p[1])});
@@ -33,7 +33,10 @@ export class PlanarNavigation{
  onStone(p){return this.stone.some(b=>{const q=bridgeLocal(p,b);return Math.abs(q.along)<=10.6&&Math.abs(q.across)<=4.0;});}
  onBridge(p,index,padding=0){const q=bridgeLocal(p,this.bridges[index]);return Math.abs(q.along)<=11.5+padding&&Math.abs(q.across)<=2.2+padding;}
  permanentLanding(p){return this.shorePads.some(q=>dist(p,q)<=q.radius-RULES.heroRadius)||this.landings.some(q=>routeWithin(p,q.points,q.half-RULES.heroRadius));}
- isRiver(p){return !this.inArena(p)&&!this.permanentLanding(p)&&routeWithin(p,this.river,this.riverHalf+RULES.heroRadius);}
+ isRiver(p){const start=this.river[0],end=this.river.at(-1);
+  const dx=end.x-start.x,dz=end.z-start.z;
+  const along=(p.x-start.x)*dx+(p.z-start.z)*dz;
+  return along>=0&&along<=dx*dx+dz*dz&&!this.inArena(p)&&!this.permanentLanding(p)&&routeWithin(p,this.river,this.riverHalf+RULES.heroRadius);}
  staticWalkable(p,clearance=0){const r=RULES.heroRadius+clearance;if(Math.abs(p.x)>100-r||Math.abs(p.z)>100-r)return false;
   if(!this.surfaceIndex.contains(p,r)&&!this.bridges.some((_,i)=>this.onBridge(p,i))&&!this.onStone(p))return false;
   if(this.towers.some(q=>(!this.state.structures||this.state.structures.get(q.id)?.alive!==false)&&dist(p,q)<2.65+r)||this.bases.some(q=>dist(p,q)<3.1+r))return false;
@@ -95,7 +98,7 @@ export class PlanarWorld extends MapState{
   for(const [id,c]of this.crystals)if(c.hp===0&&this.time-c.brokenAt>=RULES.crystalRespawn-EPS)this.restore(id);
  }
  eject(hero,index){const b=this.nav.bridges[index],axis={x:1/SQRT2,z:-1/SQRT2},choices=[];for(const side of [-1,1]){const p={x:b.x+axis.x*side*12.6,y:0,z:b.z+axis.z*side*12.6},safe=this.nav.nearest(p,5);if(safe&&!this.nav.isRiver(safe))choices.push(safe);}if(!choices.length)throw new Error('No safe bank for bridge '+index);choices.sort((a,b)=>dist(a,hero.position)-dist(b,hero.position)||dist(a,hero.spawn)-dist(b,hero.spawn));hero.ejection={from:{...hero.position,y:0},to:choices[0],start:this.time};hero.path=[];hero.goal=null;this.emit('eject','Герой безопасно вытолкнут на берег',{hero:hero.id,bridge:index});}
- patrol(h){const sign=h.team==='Light'?1:-1,goals=[{x:-80,z:20},{x:-32,z:18},{x:0,z:80},{x:-48,z:12}],base=goals[(h.index+3)%4],goal=h.patrolOut?h.spawn:{x:base.x*sign,z:base.z*sign},safe=this.nav.nearest(goal,4);if(safe){const r=this.issue({type:'move',hero:h.id,point:safe});if(r.ok)h.patrolOut=!h.patrolOut;}}
+ patrol(h){const sign=h.team==='Light'?1:-1,goals=[{x:-80,z:31},this.nav.camps[2],{x:0,z:80},xy(this.layout.clearings.West)],base=goals[(h.index+3)%4],goal=h.patrolOut?h.spawn:{x:base.x*sign,z:base.z*sign},safe=this.nav.nearest(goal,4);if(safe){const r=this.issue({type:'move',hero:h.id,point:safe});if(r.ok)h.patrolOut=!h.patrolOut;}}
  testBridgeClosure(){let t=this.time;if(t<120)this.advanceTo(120);const next=this.bridge.next;this.advanceTo(next-3);const index=this.bridge.active;this.player.position={...this.nav.bridges[index],y:0};this.player.path=[];this.player.goal=null;this.player.health=Math.max(1,this.player.health);return index;}
  reset(){for(const c of this.crystals.values()){c.hp=24;c.brokenAt=null;c.restoredAt=-1000;}this.tickNumber=0;this.time=0;this.accumulator=0;this.bridge=bridgePhase(0);this.projectiles=[];this.events=[];this.nav.revision++;for(const h of this.heroes)Object.assign(h,{position:{...h.spawn,y:0},health:h.maxHealth,mana:h.maxMana,alive:true,path:[],goal:null,ejection:null,nextAttack:0,nextThink:10+h.index*1.4,patrolOut:false,moving:false});}
  renderHeight(p){for(const a of this.nav.arenas){const d=dist(p,a);if(d<15.8)return .70;}for(const f of this.fountains)if(dist(p,f.position)<7)return .66;for(const b of this.nav.stone){const q=bridgeLocal(p,b);if(Math.abs(q.along)<9.25&&Math.abs(q.across)<4.7)return .24+1.5*Math.max(0,1-(q.along/9.25)**2);}if(this.bridge.active>=0&&this.nav.onBridge(p,this.bridge.active))return .22+.5*Math.max(0,1-(bridgeLocal(p,this.nav.bridges[this.bridge.active]).along/11)**2);return .30;}

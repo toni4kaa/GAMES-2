@@ -1,12 +1,37 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import {CombatWorld} from './dist/valley-200/combat.mjs';import {xy,dist,bridgeLocal} from './dist/valley-200/gameplay.mjs';
 const m=JSON.parse(fs.readFileSync('dist/valley-200/scene.json')),l=JSON.parse(fs.readFileSync(process.env.VALLEY_LAYOUT_CHECK??'dist/valley-200/layout.json')),w=new CombatWorld(m,l,{bots:false,combat:false});const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-4,`${a} != ${b}`),neg=p=>({x:-p.x,y:0,z:-p.z});
-const towers={Top:{Light:[[3,-80,35],[2,-80,5],[1,-80,-25]],Dark:[[3,45,-80],[2,15,-80],[1,-15,-80]]},Mid:{Light:[[3,-54,54],[2,-35,35],[1,-18,18]],Dark:[[3,54,-54],[2,35,-35],[1,18,-18]]},Bot:{Light:[[3,-45,80],[2,-15,80],[1,15,80]],Dark:[[3,80,-35],[2,80,-5],[1,80,25]]}};
+const towers={"Top":{"Light":[[3,-80,48],[2,-80,14],[1,-80,-20]],"Dark":[[3,48,-80],[2,14,-80],[1,-20,-80]]},"Mid":{"Light":[[3,-56,56],[2,-34,34],[1,-15,15]],"Dark":[[3,56,-56],[2,34,-34],[1,15,-15]]},"Bot":{"Light":[[3,-48,80],[2,-14,80],[1,20,80]],"Dark":[[3,80,-48],[2,80,-14],[1,80,20]]}};
 for(const [lane,teams]of Object.entries(towers))for(const [team,rows]of Object.entries(teams))for(const [tier,x,z]of rows){const e=m.entities.find(e=>e.category==='tower'&&e.properties.team===team&&e.properties.lane===lane&&e.properties.tier===tier);assert.ok(e);near(e.position[0],x);near(-e.position[1],z);}
-const campPoints=[[-62,18],[-58,-12],[-32,6],[-45,55],[-6,58],[22,56],[62,-18],[58,12],[32,-6],[45,-55],[6,-58],[-22,-56]];for(let i=0;i<12;i++){const c=l.camps.find(c=>c.id===i+1);assert.deepEqual(xy(c.position),{x:campPoints[i][0],y:0,z:campPoints[i][1]});}
-assert.deepEqual(xy(l.bases.Light),{x:-80,y:0,z:80});assert.deepEqual(xy(l.bases.Dark),{x:80,y:0,z:-80});assert.deepEqual(xy(l.bosses.SolarColossus),{x:-75,y:0,z:-75});assert.deepEqual(xy(l.bosses.NightLeviathan),{x:75,y:0,z:75});for(const [kind,x,z]of [['SolarColossus',-78,-78],['NightLeviathan',78,78],['Watcher',-18,-18],['RiftRay',18,18]]){const e=m.entities.find(e=>e.properties.monster_kind===kind&&['boss','neutral'].includes(e.category));near(e.position[0],x);near(-e.position[1],z);}
-const gatePoints=[[-10,32],[-68,8],[8,56],[10,-32],[68,-8],[-8,-56]];assert.equal(w.crystals.size,6);for(const [i,c]of l.crystals.entries())assert.deepEqual(xy(c.position),{x:gatePoints[i][0],y:0,z:gatePoints[i][1]});
+const campPoints=[[-64,24],[-62,-16],[-34,8],[-44,58],[-4,62],[26,58],[64,-24],[62,16],[34,-8],[44,-58],[4,-62],[-26,-58]];for(let i=0;i<12;i++){const c=l.camps.find(c=>c.id===i+1);assert.deepEqual(xy(c.position),{x:campPoints[i][0],y:0,z:campPoints[i][1]});}
+assert.deepEqual(xy(l.bases.Light),{x:-80,y:0,z:80});assert.deepEqual(xy(l.bases.Dark),{x:80,y:0,z:-80});assert.deepEqual(xy(l.bosses.SolarColossus),{x:-82,y:0,z:-82});assert.deepEqual(xy(l.bosses.NightLeviathan),{x:82,y:0,z:82});for(const [kind,x,z]of [['SolarColossus',-82,-82],['NightLeviathan',82,82],['Watcher',-16,-16],['RiftRay',16,16]]){const e=m.entities.find(e=>e.properties.monster_kind===kind&&['boss','neutral'].includes(e.category));near(e.position[0],x);near(-e.position[1],z);}
+const gatePoints=[[-23,42],[-71.7,20],[10,59.5],[23,-42],[71.7,-20],[-10,-59.5]];assert.equal(w.crystals.size,6);for(const [i,c]of l.crystals.entries())assert.deepEqual(xy(c.position),{x:gatePoints[i][0],y:0,z:gatePoints[i][1]});
 assert.equal(l.bushes.length,44);for(const bush of l.bushes){const pair=l.bushes.find(b=>b.id===bush.mirror_id),p=xy(bush.position),q=xy(pair.position);near(p.x,-q.x);near(p.z,-q.z);assert.equal(bush.radius,1.2);}
-assert.deepEqual(w.nav.bridges.map(b=>[b.x,b.z]),[[-25,-25],[25,25]]);assert.deepEqual(l.schema.blue_bridge_entries,[[-32,-18],[18,32]]);
+assert.deepEqual(w.nav.bridges.map(b=>[b.x,b.z]),[[-26,-26],[26,26]]);assert.deepEqual(l.schema.blue_bridge_entries,[[-35,-17],[17,35]]);
+const coords = p => [p.X, -p.Y || 0];
+assert.deepEqual(Object.fromEntries(Object.entries(l.clearings).map(([k,p])=>[k,coords(p)])),{West:[-52,6],South:[-12,52],East:[52,-6],North:[12,-52]});
+for(const [name,point] of Object.entries(l.clearings)){
+ const e=m.entities.find(e=>e.category==='clearing'&&e.name==='Clearing '+name);
+ near(e.position[0],point.X); near(e.position[1],point.Y);
+}
+assert.deepEqual(l.stone_bridges.map(b=>coords(b.position)),[[-68,-68],[0,0],[68,68]]);
+assert.deepEqual(coords(l.river[0]),[-62,-62]);
+assert.deepEqual(coords(l.river.at(-1)),[62,62]);
+assert.ok(l.river.every(p=>p.X===-p.Y));
+assert.equal(l.river_half_width,6);
+function assertRotatedPath(a,b){
+ assert.equal(a.length,b.length);
+ for(let i=0;i<a.length;i++){near(a[i].X,-b[i].X);near(a[i].Y,-b[i].Y);}
+}
+for(const paths of [l.forest_paths,l.bush_access_paths,l.tower_passages.map(r=>r.points),l.mountain_routes.map(r=>r.points)]){
+ const half=paths.length/2;
+ for(let i=0;i<half;i++)assertRotatedPath(paths[i],paths[i+half]);
+}
+for(let i=0;i<2;i++){
+ w.advanceTo(i?240:120);
+ const b=w.nav.bridges[i],a={x:b.x-9,y:0,z:b.z+9},end={x:b.x+9,y:0,z:b.z-9};
+ assert.ok(w.nav.segmentClear(a,end),'Open bridge must connect both forest ramps');
+}
+w.reset();
 console.log('PASS exact independent coordinate tables: 18 towers, 12 camps, bases/arenas, four objective spawns, six gates and 44 grass pockets');
 assert.equal(w.nav.mask.length,817*817);for(let i=0;i<w.nav.mask.length;i++){assert.equal(w.nav.mask[i],w.nav.mask[w.nav.mask.length-1-i],'Static navigation is asymmetric');assert.equal(w.nav.riverMask[i],w.nav.riverMask[w.nav.riverMask.length-1-i],'River mask is asymmetric');}
 for(const p of [...w.nav.camps,...w.nav.clearings,...w.nav.fountains]){const a=w.nav.find(w.player.spawn,p),b=w.nav.find(neg(w.player.spawn),neg(p));assert.ok(a&&b,'Missing mirrored route');assert.equal(a.length,b.length);for(let i=0;i<a.length;i++){near(a[i].x,-b[i].x);near(a[i].z,-b[i].z);}}
@@ -21,4 +46,4 @@ console.log('PASS all six crystal shortcuts actually shorten navigation after de
 // Static route bypasses and formation offsets must rotate Top to Bot and Mid to itself.
 w.reset();for(const lane of ['Top','Mid','Bot'])for(const kind of ['Guard','Caster','Siege'])for(const index of [0,1,2]){const opposite={Top:'Bot',Bot:'Top',Mid:'Mid'}[lane],a=w.spawnMinion('Light',lane,kind,index),b=w.spawnMinion('Dark',opposite,kind,index);for(const t of [.03,.15,.35,.5,.7,.92]){a.progress=w.routes.get(lane).length*t;b.progress=w.routes.get(opposite).length*t;const pa=w.unitPosition(a),pb=w.unitPosition(b);near(pa.x,-pb.x);near(pa.z,-pb.z);}}
 console.log('PASS rotational minion formation and structure bypasses on every lane');
-console.log('SYMMETRY 200.9 CHECKS PASSED');
+console.log('SYMMETRY 200.10 CHECKS PASSED');

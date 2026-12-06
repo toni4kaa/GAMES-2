@@ -35,95 +35,45 @@ def xz(p):return (p[0],-p[1])
 def turn(p):return (-p[0],-p[1])
 def route_xz(points):return [xz(p) for p in points]
 def mirrored(points):return [turn(p) for p in points]
-TOWER_XZ={
- 'Top':{'Light':[(3,-80,35),(2,-80,5),(1,-80,-25)],'Dark':[(3,45,-80),(2,15,-80),(1,-15,-80)]},
- 'Mid':{'Light':[(3,-54,54),(2,-35,35),(1,-18,18)],'Dark':[(3,54,-54),(2,35,-35),(1,18,-18)]},
- 'Bot':{'Light':[(3,-45,80),(2,-15,80),(1,15,80)],'Dark':[(3,80,-35),(2,80,-5),(1,80,25)]}}
+OPPOSITE_LANE = {'Top':'Bot','Mid':'Mid','Bot':'Top'}
+TOWER_XZ = {
+    lane: {'Light': rows, 'Dark': [(tier,-x,-z) for tier,x,z in mp.TOWERS_BLUE[OPPOSITE_LANE[lane]]]}
+    for lane, rows in mp.TOWERS_BLUE.items()
+}
 TOWERS={lane:{team:[(tier,x,-z) for tier,x,z in rows] for team,rows in teams.items()} for lane,teams in TOWER_XZ.items()}
 BASE_XZ={'Light':(-80,80),'Dark':(80,-80)};BASES={k:xz(p) for k,p in BASE_XZ.items()}
-ARENA_XZ={'SolarColossus':(-75,-75),'NightLeviathan':(75,75)};BOSSES={k:xz(p) for k,p in ARENA_XZ.items()}
-BOSS_SPAWN_XZ={'SolarColossus':(-78,-78),'NightLeviathan':(78,78)}
+ARENA_XZ={'SolarColossus':(-82,-82),'NightLeviathan':(82,82)};BOSSES={k:xz(p) for k,p in ARENA_XZ.items()}
+BOSS_SPAWN_XZ=ARENA_XZ
 FOUNTAINS={k:xz(p) for k,p in {'Light':(-91,91),'Dark':(91,-91)}.items()}
-CLEARINGS={k:xz(p) for k,p in {'West':(-48,12),'South':(-12,48),'East':(48,-12),'North':(12,-48)}.items()}
-BLUE_CAMPS_XZ=[(1,'MagmaGuardian',(-62,18)),(2,'MoonWolf',(-58,-12)),(3,'RiftWraith',(-32,6)),(4,'AzureGolem',(-45,55)),(5,'StoneCentipede',(-6,58)),(6,'CrystalCrab',(22,56))]
-CAMPS=[(i,kind,xz(p)) for i,kind,p in BLUE_CAMPS_XZ]+[(i+6,kind,xz(turn(p))) for i,kind,p in BLUE_CAMPS_XZ]
-TOP_XZ=[(-80,80),(-80,35),(-80,5),(-80,-25),(-80,-42),(-69,-51),(-58,-58),(-51,-69),(-42,-80),(-15,-80),(15,-80),(45,-80),(80,-80)]
-MID_BLUE_XZ=[(-80,80),(-48,48),(-30,30),(-14,14),(0,0)]
+CLEARINGS={r['key']:xz(r['center']) for r in mp.ROOMS_BLUE+mp.mirrored_rooms() if r['kind']=='clearing'}
+CAMP_KINDS=('MagmaGuardian','MoonWolf','RiftWraith','AzureGolem','StoneCentipede','CrystalCrab')
+CAMPS=[(r['camp'], CAMP_KINDS[(r['camp']-1)%6], xz(r['center']))
+       for r in mp.ROOMS_BLUE+mp.mirrored_rooms() if r['kind']=='camp']
+TOP_XZ=[(-80,80),(-80,48),(-80,14),(-80,-20),(-80,-48),(-76,-60),(-68,-68),
+        (-60,-76),(-48,-80),(-20,-80),(14,-80),(48,-80),(80,-80)]
+MID_BLUE_XZ=[(-80,80),(-56,56),(-34,34),(-15,15),(0,0)]
 LANE_CONTROL={'Top':route_xz(TOP_XZ),'Bot':route_xz(list(reversed(mirrored(TOP_XZ)))),'Mid':route_xz(MID_BLUE_XZ+list(reversed(mirrored(MID_BLUE_XZ[:-1]))))}
-RIVER_CONTROL=route_xz([(-112,-112),(-100,-100),(-75,-75),(-58,-58),(-25,-25),(0,0),(25,25),(58,58),(75,75),(100,100),(112,112)])
-STONE_BRIDGES=[('Top',xz((-58,-58))),('Mid',(0,0)),('Bot',xz((58,58)))]
-ENERGY_BRIDGES=[('Dawn',xz((-25,-25))),('Dusk',xz((25,25)))]
-BRIDGE_ENTRIES_XZ=[(-32,-18),(18,32)]
-BLUE_GATES_XZ=[(-18,28),(-68,8),(8,56)]
-BLUE_GATE_PATHS_XZ=[
- [(-23,23),(-18,28),(-12,34),(-12,42)],
- [(-73,5),(-68,8),(-65,14),(-65,19)],
- [(-6,54),(0,56),(8,56),(15,56),(18,52)]]
-CRYSTAL_GATES=[(xz(p),xz([(-12,42),(-62,18),(22,56)][i])) for i,p in enumerate(BLUE_GATES_XZ)]
-CRYSTAL_GATES += [(turn(p),turn(t)) for p,t in CRYSTAL_GATES.copy()]
-GATE_PATHS=[route_xz(r) for r in BLUE_GATE_PATHS_XZ]+[route_xz(mirrored(r)) for r in BLUE_GATE_PATHS_XZ]
-SOLAR_APPROACHES_XZ=[
- [(-84,-25),(-85,-38),(-79,-48),(-72,-55),(-75,-75)],
- [(-15,-84),(-32,-85),(-44,-80),(-55,-72),(-75,-75)]]
+RIVER_CONTROL = route_xz([(-mp.RIVER_END,-mp.RIVER_END),(0,0),(mp.RIVER_END,mp.RIVER_END)])
+STONE_BRIDGES = [('Top',xz((-mp.STONE_BRIDGE,-mp.STONE_BRIDGE))),('Mid',(0,0)),('Bot',xz((mp.STONE_BRIDGE,mp.STONE_BRIDGE)))]
+ENERGY_BRIDGES = [('Dawn',xz((-mp.DYNAMIC_BRIDGE,-mp.DYNAMIC_BRIDGE))),('Dusk',xz((mp.DYNAMIC_BRIDGE,mp.DYNAMIC_BRIDGE)))]
+BRIDGE_ENTRIES_XZ = mp.BRIDGE_ENTRIES_BLUE
+SOLAR_APPROACHES_XZ = [
+ [(-84,-25),(-85,-42),(-82,-54),(-80,-72),ARENA_XZ['SolarColossus']],
+ [(-20,-84),(-42,-85),(-57,-82),(-72,-81),ARENA_XZ['SolarColossus']]]
 BOSS_APPROACHES=[route_xz(r) for r in SOLAR_APPROACHES_XZ]+[route_xz(mirrored(r)) for r in SOLAR_APPROACHES_XZ]
-BLUE_PASSAGES_XZ=[
- ('Top',3,[(-76,35),(-62,35)]),('Top',2,[(-76,5),(-73,5)]),('Top',1,[(-76,-25),(-61,-25)]),
- ('Bot',3,[(-45,76),(-45,59)]),('Bot',2,[(-15,76),(-15,62)]),('Bot',1,[(15,76),(22,62)]),
- ('Mid',3,[(-52,44),(-57,34)]),('Mid',2,[(-34,26),(-32,6)]),('Mid',1,[(-18,10),(-32,6)])]
-TOWER_PASSAGES=[('Light',lane,tier,route_xz(r)) for lane,tier,r in BLUE_PASSAGES_XZ]
-TOWER_PASSAGES += [('Dark',{'Top':'Bot','Bot':'Top','Mid':'Mid'}[lane],tier,route_xz(mirrored(r))) for lane,tier,r in BLUE_PASSAGES_XZ]
-BLUE_FOREST_XZ=[
- # Arc from the Top T3/T2 interval, around Magma and Wolves, to Dawn's blue-bank mouth.
- [(-80,20),(-73,23),(-68,18),(-69,3),(-65,-14),(-46,-18),(-32,-18)],
- # Branches through the western clearing and Wraiths to Mid.
- [(-65,-14),(-61,-8),(-54,-2),(-48,12),(-32,6),(-26,20)],
- [(-62,35),(-62,24)],[(-61,-25),(-64,-18),(-65,-14)],[(-57,34),(-48,12)],
- # Lower semicircle through Azure, the southern clearing, Centipedes, gate and Crab.
- [(-45,59),(-39,56),(-30,49),(-12,48),(-6,52),(8,56),(18,52),(26,44),(18,32)],
- [(-15,62),(-9,61)],[(-18,10),(-12,30),(-12,48)]]
-FOREST_PATHS=[route_xz(r) for r in BLUE_FOREST_XZ]+[route_xz(mirrored(r)) for r in BLUE_FOREST_XZ]
-# Capsule-shaped tall grass: (X/Z centre, long-axis angle degrees, purpose).
-BLUE_BUSH_SPECS=[
- ((-24,11),-45,'mid'),((-10,29),-45,'mid'),
- ((-36,-19),45,'river'),((17,34),45,'river'),
- ((-55,2),-25,'clearing_west'),((-43,24),20,'clearing_west'),((-38,14),-45,'clearing_west'),
- ((-23,42),35,'clearing_south'),((-16,61),0,'clearing_south'),((-1,44),-30,'clearing_south'),
- ((-60,28),0,'magma'),((-48,65),15,'azure'),((0,65),0,'centipedes'),
- ((-68,33),90,'side_turn'),((-31,70),0,'side_turn'),((-73,18),90,'side_turn'),
- ((-64,-22),30,'wolves'),((32,56),90,'crab'),
- ((-55,-72),-35,'boss'),((-72,-55),-55,'boss')]
-BLUE_BUSH_XZ=[p for p,angle,role in BLUE_BUSH_SPECS]
-BUSH_XZ=BLUE_BUSH_XZ+mirrored(BLUE_BUSH_XZ)
-BUSH_HALF_LENGTH=2.6;BUSH_RADIUS=1.35
-BLUE_BUSH_ACCESS_XZ=[
- [(-26,20),(-24,11)],[(-12,30),(-10,29)],[(-32,-18),(-36,-19)],[(18,32),(17,34)],
- [(-48,12),(-55,2)],[(-48,12),(-43,24)],[(-48,12),(-38,14)],
- [(-12,48),(-23,42)],[(-15,62),(-16,61)],[(-12,48),(-1,44)],
- [(-62,24),(-60,28)],[(-45,59),(-48,65)],[(-9,61),(0,65)],
- [(-62,35),(-68,33)],[(-45,76),(-31,70)],[(-73,23),(-73,18)],
- [(-61,-25),(-64,-22)],[(26,44),(32,56)],
- [(-55,-72),(-59,-77)],[(-72,-55),(-77,-59)]]
-BUSH_ACCESS=[route_xz(r) for r in BLUE_BUSH_ACCESS_XZ]+[route_xz(mirrored(r)) for r in BLUE_BUSH_ACCESS_XZ]
 RIVER_LANDINGS=[]  # No artificial grass islands or shoreline tongues inside the water.
-RIFT_SPAWNS=[('Watcher',xz((-18,-18))),('RiftRay',xz((18,18)))]
+RIFT_SPAWNS=[('Watcher',xz((-16,-16))),('RiftRay',xz((16,16)))]
 TREE_ISLANDS_XZ=[(-61,44),(-60,31),(-56,4),(-44,-3),(-29,-5),(-45,-25),(-24,31),(-34,65),(3,42),(7,68),(34,55),(1,29),
  (-71,49),(-68,-7),(-61,-34),(-53,-25),(-42,-13),(-34,-13),(-23,-8),(-15,3),
  (-55,26),(-35,27),(-25,36),(-4,31),(4,39),(8,47),(34,41),(40,62),(-24,64),(-58,62),(-67,64),(-35,40)]
-MOUNTAIN_TOP_XZ=[(-90,72),(-92,62),(-92,50),(-92,35),(-92,5),(-92,-25),(-92,-47),(-85,-56),(-75,-65)]
-MOUNTAIN_NORTH_XZ=[(70,-90),(60,-92),(45,-92),(15,-92),(-15,-92),(-40,-92),(-55,-86),(-65,-75)]
+MOUNTAIN_TOP_XZ=[(-90,72),(-92,62),(-92,50),(-92,35),(-92,5),(-92,-25),(-92,-47),(-87,-58),(-84,-66),(-79,-72)]
+MOUNTAIN_NORTH_XZ=[(70,-90),(60,-92),(45,-92),(15,-92),(-15,-92),(-40,-92),(-58,-90),(-68,-85),(-73,-79)]
 MOUNTAIN_ROUTES=[route_xz(r) for r in [MOUNTAIN_TOP_XZ,MOUNTAIN_NORTH_XZ]]
 MOUNTAIN_ROUTES += [route_xz(mirrored(r)) for r in [MOUNTAIN_TOP_XZ,MOUNTAIN_NORTH_XZ]]
-MOUNTAIN_PASSAGES=[]
-for team,lane in [('Light','Top'),('Dark','Top')]:
- for tier,x,z in TOWER_XZ[lane][team]:
-  r=[(x-5.5,z),(-92,z)] if team=='Light' else [(x,z-5.5),(x,-92)]
-  MOUNTAIN_PASSAGES.append((team,lane,tier,route_xz(r)))
-MOUNTAIN_PASSAGES += [('Dark' if t=='Light' else 'Light','Bot',tier,[turn(p) for p in r]) for t,lane,tier,r in MOUNTAIN_PASSAGES.copy()]
-
 # 5.0: canonical dense-maze topology, authored in X/Z.
 BLUE_GATES_XZ=list(mp.BLUE_GATES)
 BLUE_GATE_PATHS_XZ=list(mp.GATE_PATHS_BLUE)
-CRYSTAL_GATES=[(xz(p),xz([(-10,48),(-62,18),(22,56)][i])) for i,p in enumerate(BLUE_GATES_XZ)]
+CRYSTAL_GATES=[(xz(p),xz(toward)) for p,toward in zip(BLUE_GATES_XZ,mp.GATE_TARGETS_BLUE)]
 CRYSTAL_GATES += [(turn(p),turn(t)) for p,t in CRYSTAL_GATES.copy()]
 GATE_PATHS=[route_xz(r) for r in BLUE_GATE_PATHS_XZ]+[route_xz(mirrored(r)) for r in BLUE_GATE_PATHS_XZ]
 BLUE_PASSAGES_XZ=list(mp.PASSAGES_BLUE)
@@ -241,7 +191,7 @@ class Context:
         self.cfg=config;self.rng=random.Random(config.seed)
         self.materials={};self.cache={};self.parent=None;self.groups={};self.registry={};self.path_layer=0
         self.lanes={name:catmull(points) for name,points in LANE_CONTROL.items()}
-        self.river=catmull(RIVER_CONTROL,7)
+        self.river=RIVER_CONTROL
         self.paths=[catmull(points,3) for points in FOREST_PATHS]
         self.paths += [catmull(points,3) for _,_,_,points in TOWER_PASSAGES]
         self.paths += [catmull(points,3) for points in BOSS_APPROACHES]
@@ -270,7 +220,7 @@ class Context:
         self.scene=bpy.data.scenes.new(SCENE_NAME)
         if bpy.context.window:bpy.context.window.scene=self.scene
         if temporary:bpy.data.scenes.remove(temporary)
-        self.scene["generator_version"]="5.2"
+        self.scene["generator_version"]="5.3"
         self.scene["seed"]=config.seed
         self.scene["playable_bounds"]=[-100,100,-100,100]
         self.scene["coordinate_system"]="Blender XY ground; Z up"
@@ -572,7 +522,9 @@ def create_lane(ctx,name,points):
 
 
 def create_river(ctx):
-    ctx.group("River");points=path_samples(ctx.river,1.0);vertices=[];uv=[];faces=[];travel=0
+    ctx.group("River");steps=math.ceil(route_length(ctx.river)/2)
+    points=path_samples(ctx.river,route_length(ctx.river)/(steps*2))
+    vertices=[];uv=[];faces=[];travel=0
     for i,p in enumerate(points):
         a=points[max(0,i-1)];b=points[min(i+1,len(points)-1)];d=(Vector(b)-Vector(a)).normalized();normal=Vector((-d.y,d.x))
         if i:travel+=math.dist(points[i-1],p)
@@ -583,19 +535,29 @@ def create_river(ctx):
     water=ctx.mesh("Turquoise diagonal living river",vertices,faces,"RiverWater",uv=uv,smooth_faces=True);water["category"]="river"
     # Пенистые полоски следуют руслу по настоящим ключам, а не одной линейной оси.
     length=route_length(points)
-    for i in range(58):
-        x=math.sin(i*2.39)*2.8;shape=[(x+.07*math.sin(j*1.5),-.45+j*.18,0) for j in range(6)]
-        obj=ctx.curve("Animated river foam",shape,.045,"Foam")
-        for frame in range(1,ctx.cfg.frames+2,12):
-            s=(length*i/58+(frame-1)*.075)%length;p=route_sample(points,s);q=route_sample(points,min(length,s+.3));obj.location=(p[0],p[1],-.69);obj.rotation_euler.z=-math.atan2(q[0]-p[0],q[1]-p[1]);obj.keyframe_insert("location",frame=frame);obj.keyframe_insert("rotation_euler",frame=frame)
-        for curve in action_curves(obj):
-            for key in curve.keyframe_points:key.interpolation="LINEAR"
-            curve.modifiers.new("CYCLES")
+    for i in range(29):
+        x=math.sin(i*2.39)*2.8
+        shape=[(x+.07*math.sin(j*1.5),-.45+j*.18,0) for j in range(6)]
+        for sign in (1,-1):
+            obj=ctx.curve("Animated river foam",shape,.045,"Foam")
+            obj['foam_pair']=i
+            obj['foam_sign']=sign
+            for frame in range(1,ctx.cfg.frames+2,12):
+                travel=(length*i/29+(frame-1)*.075)%length
+                p=route_sample(points,travel)
+                q=route_sample(points,min(length,travel+.3))
+                obj.location=(p[0]*sign,p[1]*sign,-.69)
+                obj.rotation_euler.z=-math.atan2(q[0]-p[0],q[1]-p[1])+(PI if sign<0 else 0)
+                obj.keyframe_insert("location",frame=frame)
+                obj.keyframe_insert("rotation_euler",frame=frame)
+            for curve in action_curves(obj):
+                for key in curve.keyframe_points:key.interpolation="LINEAR"
+                curve.modifiers.new("CYCLES")
 
 
 def create_bridge(ctx,name,position,energy=None):
     ctx.group('Bridges');width=5.8 if energy else 9.4;span=22 if energy else 18.5
-    with ctx.root(name,(*position,0),'energy_bridge' if energy else 'stone_bridge',rotation=-PI/4) as root:
+    with ctx.root(name,(*position,0),'energy_bridge' if energy else 'stone_bridge',rotation=-PI/4+(PI if position[0]>0 else 0)) as root:
         root['bridge_kind']=energy or 'stone';root['passage_width']=width;root['span']=span
         root['physics_y']=0
         if energy:
@@ -904,7 +866,7 @@ def create_tower(ctx,team,tier,position,lane="Mid"):
 
 def create_nexus(ctx,team,position):
     ctx.group("Bases");light=team=="Light";stone="Marble" if light else "CrimsonStone";metal="Gold";glow="BlueCrystal" if light else "RedCrystal"
-    with ctx.root("Nexus "+team,(*position,.12),"nexus") as root:
+    with ctx.root("Nexus "+team,(*position,.12),"nexus",rotation=0 if light else PI) as root:
         root["team"]=team
         ctx.cylinder("Nexus plaza round foundation",(0,0,.1),14.1,.35,stone,64,.08)
         # Мраморные ступени и неглубокая чаша фонтана.
@@ -917,24 +879,19 @@ def create_nexus(ctx,team,position):
             focus.driver_add("location",2).driver.expression="2.45+.20*sin(frame*.035)";focus.driver_add("rotation_euler",2).driver.expression="frame*.0035"
         for j in range(8):
             a=j*PI/4;x,y=math.cos(a),math.sin(a)
-            if light:
-                ctx.curve("Nexus golden rising arch",[(x*6.8,y*6.8,.8),(x*6.3,y*6.3,4.4),(x*4.5,y*4.5,7.5),(x*2.7,y*2.7,8.2)],.24,metal)
-                ctx.cylinder("Marble sanctuary pillar",(x*6.7,y*6.7,2.25),.68,3.4,stone,12)
-            else:
-                ctx.crystal("Citadel obsidian spire",(x*6.3,y*6.3,.6),.88,6.3+(j%3)*.6,"Obsidian",(y*.17,-x*.17,0))
-                ctx.crystal("Citadel burning ember",(x*5.4,y*5.4,3.5),.27,2.1,glow)
+            ctx.curve("Nexus rising arch",[(x*6.8,y*6.8,.8),(x*6.3,y*6.3,4.4),(x*4.5,y*4.5,7.5),(x*2.7,y*2.7,8.2)],.24,metal)
+            ctx.cylinder("Nexus sanctuary pillar",(x*6.7,y*6.7,2.25),.68,3.4,stone,12)
             ctx.crystal("Nexus outer ward shard",(x*4.0,y*4.0,1.8),.40,3.2,glow)
-        if light:
-            for j in range(6):
-                a=j*PI/3
-                points=[(math.cos(a)*(3.8+t*2.0),math.sin(a)*(3.8+t*2.0),1.3+2.6*math.sin(t*PI)) for t in [i/18 for i in range(19)]]
-                ctx.curve("Fountain water arc",points,.055,"SkyWater")
+        for j in range(6):
+            a=j*PI/3
+            points=[(math.cos(a)*(3.8+t*2.0),math.sin(a)*(3.8+t*2.0),1.3+2.6*math.sin(t*PI)) for t in [i/18 for i in range(19)]]
+            ctx.curve("Nexus fountain arc",points,.055,"SkyWater" if light else "RedCrystal")
         return root
 
 
 def create_arena(ctx,name,position,dark=False):
     ctx.group("Arenas");stone="StoneDark" if dark else "LaneLight";trim="Amethyst" if dark else "Gold"
-    with ctx.root(name,(*position,.12),"arena") as root:
+    with ctx.root(name,(*position,.12),"arena",rotation=PI if dark else 0) as root:
         ctx.cylinder("Arena raised circular foundation",(0,0,.12),15.6,.65,stone,64,.09)
         verts=[];faces=[]
         for row in range(5):
@@ -947,8 +904,9 @@ def create_arena(ctx,name,position,dark=False):
         for r in [3.5,7.4,11.1,14.8]:ctx.ring("Arena ornamental sun circuit",(0,0,.64),r,.035,trim)
         for j in range(24):
             a=j*2*PI/24
-            approaches=BOSS_APPROACHES[2:4] if dark else BOSS_APPROACHES[:2]
-            allowed=[math.atan2(r[-2][1]-position[1],r[-2][0]-position[0]) for r in approaches]
+            canonical=BOSSES['SolarColossus']
+            entrances=[r[-2] for r in BOSS_APPROACHES[:2]]+[r[-1] for r in MOUNTAIN_ROUTES[:2]]
+            allowed=[math.atan2(p[1]-canonical[1],p[0]-canonical[0]) for p in entrances]+[-PI/4]
             if any(abs(math.atan2(math.sin(a-v),math.cos(a-v)))<.34 for v in allowed):continue
             x,y=15.1*math.cos(a),15.1*math.sin(a)
             ctx.box("Arena crenellated boundary",(x,y,1.0),(.9,1.6,1.7),stone,.11,a)
@@ -1142,8 +1100,8 @@ MONSTER_BUILDERS = {
 }
 
 
-def create_monster(ctx,kind,position,scale=1.0,boss=False):
-    with ctx.root(kind,position,"boss" if boss else "monster",scale=scale) as root:
+def create_monster(ctx,kind,position,scale=1.0,boss=False,rotation=0):
+    with ctx.root(kind,position,"boss" if boss else "monster",rotation=rotation,scale=scale) as root:
         root["monster_kind"]=kind;MONSTER_BUILDERS[kind](ctx);decorate_monster(ctx,kind)
         return root
 
@@ -1426,7 +1384,7 @@ def create_small_paving(ctx,name,points,width=3.6):
 
 def create_fountain(ctx,team,position):
     ctx.group('Fountains');glow='BlueCrystal' if team=='Light' else 'RedCrystal'
-    with ctx.root('Healing fountain '+team,(*position,0),'fountain') as root:
+    with ctx.root('Healing fountain '+team,(*position,0),'fountain',rotation=PI if team=='Dark' else 0) as root:
         root['team']=team;root['trigger_radius']=6.6;root['health_per_second']=300;root['mana_per_second']=180;root['physics_y']=0
         ctx.loft('Fountain raised marble platform',[(0,0,.05,7,7),(0,0,.24,7,7),(0,0,.35,6.5,6.5),(0,0,.66,6.5,6.5)],'Marble' if team=='Light' else 'CrimsonStone',48,.06)
         for r in [4.6,5.8,6.3]:ctx.ring('Fountain healing rune circle',(0,0,.70),r,.045,'HealGlow')
@@ -1617,7 +1575,7 @@ def create_camp(ctx,index,kind,position):
 def create_rift_neutrals(ctx):
     ctx.group('RiftCreatures')
     for kind,p in RIFT_SPAWNS:
-        with ctx.root(kind,(*p,0),'neutral') as root:
+        with ctx.root(kind,(*p,0),'neutral',rotation=PI if p[0]>0 else 0) as root:
             root['monster_kind']=kind;root['camp_index']=0;root['member_index']=0;root['spawn_seconds']=60;root['respawn_seconds']=90;MONSTER_BUILDERS[kind](ctx)
     for root in [o for o in ctx.scene.objects if o.get('category')=='boss']:
         solar=root['monster_kind']=='SolarColossus';root['spawn_seconds']=180 if solar else 420;root['respawn_seconds']=180 if solar else 240
@@ -2040,7 +1998,7 @@ def export_layout(ctx,validation):
     def sample(r):return [xy(p) for p in catmull(r,4)]
     bushes=sorted([o for o in ctx.scene.objects if o.get('category')=='bush'],key=lambda o:o['bush_id'])
     data={'name':'Долина Осколков','generator_version':'4.1','seed':ctx.cfg.seed,'coordinate_system':'Blender X/Y ground; Three.js X east, Z south, Y=0 physics','playable_size':200,'physics_plane_y':0,
-      'schema':{'axes':'X west→east; Z north→south','bases':BASE_XZ,'towers':TOWER_XZ,'arenas':ARENA_XZ,'boss_spawns':BOSS_SPAWN_XZ,'camps':[(i,k,(p[0],-p[1])) for i,k,p in CAMPS],'bushes':BUSH_XZ,'crystals':BLUE_GATES_XZ+mirrored(BLUE_GATES_XZ),'bridge_centers':[(-25,-25),(25,25)],'blue_bridge_entries':BRIDGE_ENTRIES_XZ},
+      'schema':{'axes':'X west→east; Z north→south','bases':BASE_XZ,'towers':TOWER_XZ,'arenas':ARENA_XZ,'boss_spawns':BOSS_SPAWN_XZ,'camps':[(i,k,(p[0],-p[1])) for i,k,p in CAMPS],'bushes':BUSH_XZ,'crystals':BLUE_GATES_XZ+mirrored(BLUE_GATES_XZ),'bridge_centers':[(p[0],-p[1]) for _,p in ENERGY_BRIDGES],'blue_bridge_entries':BRIDGE_ENTRIES_XZ},
       'towers':[{'team':t,'lane':lane,'tier':tier,'position':xy((x,y))} for lane,teams in TOWERS.items() for t,rows in teams.items() for tier,x,y in rows],
       'bases':{k:xy(p) for k,p in BASES.items()},'bosses':{k:xy(p) for k,p in BOSSES.items()},'fountains':{k:xy(p) for k,p in FOUNTAINS.items()},'clearings':{k:xy(p) for k,p in CLEARINGS.items()},
       'tower_passages':[{'team':t,'lane':lane,'tier':tier,'points':sample(r)} for t,lane,tier,r in TOWER_PASSAGES],
@@ -2072,7 +2030,11 @@ def build_map(config):
     create_river(ctx)
     for lane,p in STONE_BRIDGES:create_bridge(ctx,lane+" arched stone bridge",p)
     for name,p in ENERGY_BRIDGES:create_bridge(ctx,name+" dynamic forest bridge",p,"dawn" if name=="Dawn" else "dusk")
-    for name,p in CLEARINGS.items():create_clearing(ctx,name,p)
+    for name,partner in [('West','East'),('South','North')]:
+        before=snapshot(ctx);root=create_clearing(ctx,name,CLEARINGS[name])
+        other=mirror_created(ctx,before,'Battle clearing pair')[root]
+        other.name=PREFIX+'Clearing '+partner
+        root['symmetric_partner']=other.name
     for team,p in BASES.items():create_nexus(ctx,team,p)
     for team,p in FOUNTAINS.items():create_fountain(ctx,team,p)
     for lane,teams in TOWERS.items():
@@ -2082,7 +2044,7 @@ def build_map(config):
     create_arena(ctx,"Night Leviathan lair",BOSSES["NightLeviathan"],True)
     ctx.group("Bosses")
     create_monster(ctx,"SolarColossus",(*xz(BOSS_SPAWN_XZ["SolarColossus"]),.76),2.05,True)
-    create_monster(ctx,"NightLeviathan",(*xz(BOSS_SPAWN_XZ["NightLeviathan"]),.76),1.65,True)
+    create_monster(ctx,"NightLeviathan",(*xz(BOSS_SPAWN_XZ["NightLeviathan"]),.76),1.65,True,PI)
     for i,kind,p in CAMPS:create_camp(ctx,i,kind,p)
     create_rift_neutrals(ctx)
     for team in ["Light","Dark"]:

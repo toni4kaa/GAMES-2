@@ -9,75 +9,124 @@ DOOR_HALF_WIDTH=2.15
 BUSH_RADIUS=1.2
 BATTLE_RADIUS=6.8
 CAMP_RADII={1:5.1,2:5.2,3:5.2,4:5.1,5:4.0,6:5.0}
-ROOMS_BLUE=[
- {'key':'West','kind':'clearing','center':[-48,12],'radius':BATTLE_RADIUS,'doors':[-112.62,156.80,-20.56]},
- {'key':'South','kind':'clearing','center':[-12,48],'radius':BATTLE_RADIUS,'doors':[-100,-35,168]},
- {'key':'Camp1','kind':'camp','camp':1,'center':[-62,18],'radius':5.1,'doors':[90,-120.96,-23.20]},
- {'key':'Camp2','kind':'camp','camp':2,'center':[-58,-12],'radius':5.2,'doors':[-150,67.38,-50]},
- {'key':'Camp3','kind':'camp','camp':3,'center':[-32,6],'radius':5.2,'doors':[159.44,50,-100]},
- {'key':'Camp4','kind':'camp','camp':4,'center':[-45,55],'radius':5.1,'doors':[90,-10]},
- {'key':'Camp5','kind':'camp','camp':5,'center':[-6,58],'radius':4.0,'doors':[180,90,0]},
- {'key':'Camp6','kind':'camp','camp':6,'center':[22,56],'radius':5.0,'doors':[180,90,-45]}]
-ROOMS={r['key']:r for r in ROOMS_BLUE}
-def neg(p):return (-p[0],-p[1])
-def point(room,door,offset=0):
- r=ROOMS[room];a=math.radians(r['doors'][door]);d=r['radius']+offset
- return (r['center'][0]+math.cos(a)*d,r['center'][1]+math.sin(a)*d)
-def leg(room,door):return [point(room,door,-1.4),point(room,door,0),point(room,door,2.5)]
-def room_link(a,ai,b,bi,via=()):
- # Close pockets connect directly; long links use radial door anchors before turning.
- if not via and math.dist(ROOMS[a]['center'],ROOMS[b]['center'])-ROOMS[a]['radius']-ROOMS[b]['radius']<6:
-  return [point(a,ai,-1.4),point(a,ai),point(b,bi),point(b,bi,-1.4)]
- return leg(a,ai)+list(via)+list(reversed(leg(b,bi)))
-def to_room(start,via,room,door):return [start]+list(via)+list(reversed(leg(room,door)))
-BLUE_GATES=[(-10,32),(-68,8),(8,56)]
-# The six side tower entrances are intentionally S-curves instead of right-angle tees.
-PASSAGES_BLUE=[
- ('Top',3,to_room((-75.5,36),[(-71,37),(-67,33),(-64,28)],'Camp1',0)),
- ('Top',2,to_room((-75.5,5),[(-72,6),(-68,8)],'Camp1',1)),
- ('Top',1,to_room((-75.5,-25),[(-71,-26),(-67,-24),(-65,-20)],'Camp2',0)),
- ('Bot',3,to_room((-44,75.5),[(-47,72),(-48,67)],'Camp4',0)),
- ('Bot',2,to_room((-14,75.5),[(-10,72),(-7,67)],'Camp5',1)),
- ('Bot',1,to_room((16,75.5),[(20,72),(25,68)],'Camp6',1)),
- ('Mid',3,to_room((-51.5,47),[(-55,44),(-58,36),(-60,29)],'Camp1',0)),
- ('Mid',2,to_room((-28,33.5),[(-24,36),(-19,35),(-16,29),(-10,28),(-10,30),(-10,32),(-10,34),(-10,36)],'South',0)),
- ('Mid',1,to_room((-18,13),[(-22,15),(-25,14)],'Camp3',1))]
-FOREST_BLUE=[
- room_link('Camp1',2,'West',1),
- room_link('Camp2',1,'West',0,[(-58,-2),(-57,1)]),
- room_link('West',2,'Camp3',0),
- leg('Camp2',2)+[(-50,-21),(-44,-23),(-38,-22),(-35,-19.5),(-32,-18)],
- leg('Camp3',2)+[(-34,-6),(-37,-12),(-35,-19.5),(-32,-18)],
- to_room((-34,28.5),[(-37,24),(-35,16)],'Camp3',1),
- to_room((-10,16),[(-3,22),(2,32),(0,39)],'South',1),
- room_link('Camp4',1,'South',2,[(-35,55.5),(-28,53),(-24,51)]),
- room_link('Camp4',0,'Camp5',0,[(-33,66),(-22,65),(-16,61)]),
- room_link('Camp5',2,'Camp6',0,[(4,57),(8,56),(12,56.2)]),
- leg('Camp6',2)+[(32,49),(28,43),(22,40),(18,36),(18,32)]]
-GATE_PATHS_BLUE=[PASSAGES_BLUE[7][2],PASSAGES_BLUE[1][2],FOREST_BLUE[9]]
-BUSH_BLUE=[]
-# Long central pockets, dry river bank pockets; the doorway grass is radial and narrow.
-BUSH_BLUE += [((-24,13),-35,'mid',2.2,.9),((-21.15,35.98),-10,'mid',2.2,.9)]
-BUSH_BLUE += [((-35,-19.5),30,'river',1.6,.9),((18,36),90,'river',1.6,.9)]
-for key in ['West','South']:
- for j,a in enumerate(ROOMS[key]['doors']):BUSH_BLUE.append((point(key,j,-.15),a,'clearing_'+key.lower(),1.25,.9))
-BUSH_BLUE += [
- (point('Camp1',0,2),90,'magma',1.2,.9),
- (point('Camp4',0,2),90,'azure',1.2,.9),
- (point('Camp5',1,2),90,'centipedes',1.2,.9),
- ((-87.5,37.4),15,'side_turn',1.5,.9),((-47.4,87.5),75,'side_turn',1.5,.9),
- ((-87.5,7.4),15,'side_turn',1.4,.9),
- (point('Camp2',0,2),-150,'wolves',1.2,.9),
- (point('Camp6',2,2),-45,'crab',1.2,.9),
- ((-55,-72),-35,'boss',1.4,.9),((-72,-55),-55,'boss',1.4,.9)]
-# Additive grass is linked only to the nearby corridor, never across a room wall.
-BUSH_ACCESS_BLUE=[[(-22,15),(-24,13)]]
-# Two additional dry pockets at the exits of the central stone bridge.
-BUSH_BLUE += [((-10,5),45,'mid_shore',1.35,.9),((-5,10),45,'mid_shore',1.35,.9)]
-BUSH_BLUE=[(p,a,role,h,BUSH_RADIUS) for p,a,role,h,r in BUSH_BLUE]
-BUSH_ACCESS_BLUE += [[(-18,13),(-15,9),(-10,5)],[(-10,16),(-6,14),(-5,10)]]
+RIVER_END = 62
+DYNAMIC_BRIDGE = 26
+STONE_BRIDGE = 68
+BRIDGE_ENTRIES_BLUE = [(-35, -17), (17, 35)]
+BRIDGE_RAMP_TIPS_BLUE = [(-32.5, -19.5), (19.5, 32.5)]
+TOWERS_BLUE = {
+ 'Top': [(3, -80, 48), (2, -80, 14), (1, -80, -20)],
+ 'Mid': [(3, -56, 56), (2, -34, 34), (1, -15, 15)],
+ 'Bot': [(3, -48, 80), (2, -14, 80), (1, 20, 80)],
+}
+ROOMS_BLUE = [
+ {'key':'West','kind':'clearing','center':[-52,6],'radius':BATTLE_RADIUS,'doors':[-115,124,6]},
+ {'key':'South','kind':'clearing','center':[-12,52],'radius':BATTLE_RADIUS,'doors':[-77,55,169,-144]},
+ {'key':'Camp1','kind':'camp','camp':1,'center':[-64,24],'radius':CAMP_RADII[1],'doors':[95,-160,-56]},
+ {'key':'Camp2','kind':'camp','camp':2,'center':[-62,-16],'radius':CAMP_RADII[2],'doors':[-164,65,-16]},
+ {'key':'Camp3','kind':'camp','camp':3,'center':[-34,8],'radius':CAMP_RADII[3],'doors':[186,26,-94]},
+ {'key':'Camp4','kind':'camp','camp':4,'center':[-44,58],'radius':CAMP_RADII[4],'doors':[103,-10]},
+ {'key':'Camp5','kind':'camp','camp':5,'center':[-4,62],'radius':CAMP_RADII[5],'doors':[-130,123,-5]},
+ {'key':'Camp6','kind':'camp','camp':6,'center':[26,58],'radius':CAMP_RADII[6],'doors':[176,104,-113]},
+]
+ROOMS = {room['key']: room for room in ROOMS_BLUE}
 
-# Only these separator islands receive trees. Each accepted island holds 3–6
+def neg(p):
+ return (-p[0], -p[1])
+
+def point(room, door, offset=0):
+ spec = ROOMS[room]
+ angle = math.radians(spec['doors'][door])
+ radius = spec['radius'] + offset
+ x, z = spec['center']
+ return (x + math.cos(angle)*radius, z + math.sin(angle)*radius)
+
+def leg(room, door):
+ return [point(room, door, offset) for offset in (-1.4, 0, 2.5)]
+
+def room_link(a, ai, b, bi, via=()):
+ gap = math.dist(ROOMS[a]['center'], ROOMS[b]['center']) - ROOMS[a]['radius'] - ROOMS[b]['radius']
+ if not via and gap < 6:
+  return [point(a,ai,-1.4),point(a,ai),point(b,bi),point(b,bi,-1.4)]
+ return leg(a,ai) + list(via) + list(reversed(leg(b,bi)))
+
+def to_room(start, via, room, door):
+ return [start, *via, *reversed(leg(room, door))]
+
+def lane_edge(lane, tier, flank=1):
+ _, x, z = next(row for row in TOWERS_BLUE[lane] if row[0] == tier)
+ dx, dz = {'Top': (4.5, 0), 'Bot': (0, -4.5), 'Mid': (3.2, 3.2)}[lane]
+ return (x + flank*dx, z + flank*dz)
+
+# One half of the route graph. Scene meshes, clearance and movement all use it.
+PASSAGES_BLUE = [
+ ('Top',3,to_room(lane_edge('Top',3),[(-70,45),(-66,37),(-65,33)],'Camp1',0)),
+ ('Top',2,[lane_edge('Top',2),(-72,12),(-68,11),(-64,8),(-60,3),(-57,-2),(-56.5,-5.8)]),
+ ('Top',1,to_room(lane_edge('Top',1),[(-73.6,-19.8)],'Camp2',0)),
+ ('Bot',3,to_room(lane_edge('Bot',3),[(-47.5,72),(-46,68)],'Camp4',0)),
+ ('Bot',2,to_room(lane_edge('Bot',2),[(-11.2,73.2),(-9.3,69.4)],'Camp5',1)),
+ ('Bot',1,to_room(lane_edge('Bot',1),[(21.5,72),(23.8,67)],'Camp6',1)),
+ ('Mid',3,to_room(lane_edge('Mid',3,-1),[(-60.1,48),(-62.6,41),(-65,33)],'Camp1',0)),
+ ('Mid',2,[lane_edge('Mid',2,-1),(-42,27),(-48,24),(-54,21),(-59,16.7)]),
+ ('Mid',1,to_room(lane_edge('Mid',1,-1),[(-21,13),(-25,12)],'Camp3',1)),
+]
+FOREST_BLUE = [
+ room_link('Camp1',2,'West',1,[(-59,16.7)]),
+ room_link('Camp2',1,'West',0,[(-56.5,-5.8)]),
+ room_link('West',2,'Camp3',0),
+ leg('Camp2',2) + [(-49,-22),(-43,-22),(-39,-20),BRIDGE_ENTRIES_BLUE[0], BRIDGE_RAMP_TIPS_BLUE[0]],
+ leg('Camp3',2) + [(-37,-4),(-39,-10),(-38,-15),BRIDGE_ENTRIES_BLUE[0]],
+ to_room(lane_edge('Mid',1),[(-8,23),(-6,32),(-8,39)],'South',0),
+ room_link('Camp4',1,'South',2,[(-32,56),(-25,55)]),
+ room_link('South',1,'Camp5',0),
+ room_link('Camp5',2,'Camp6',0,[(5,61),(10,59.5),(16,59)]),
+ leg('Camp6',2) + [(22,47),(22,42),(19,39),BRIDGE_ENTRIES_BLUE[1], BRIDGE_RAMP_TIPS_BLUE[1]],
+ [point('South',0,2.5),(-5,43),(1,44),(7,44),(13,42),(19,39)],
+]
+SOUTH_GATE_PATH = to_room(lane_edge('Mid',2),[(-27,38.5),(-23,42),(-21,45)],'South',3)
+MAGMA_GATE_PATH = to_room(lane_edge('Top',2),[(-73.6,16),(-71.7,20)],'Camp1',1)
+GATE_PATHS_BLUE = [SOUTH_GATE_PATH, MAGMA_GATE_PATH, FOREST_BLUE[8]]
+# The gate orientation uses the immediate corridor tangent, keeping both flanks
+# outside the navigable neck.
+BLUE_GATES = [SOUTH_GATE_PATH[2], MAGMA_GATE_PATH[2], FOREST_BLUE[8][4]]
+GATE_TARGETS_BLUE = [SOUTH_GATE_PATH[3], MAGMA_GATE_PATH[3], FOREST_BLUE[8][5]]
+
+BUSH_BLUE = [
+ ((-23,12.5),-15,'mid',1.65,BUSH_RADIUS),
+ ((-10,24),70,'mid',1.55,BUSH_RADIUS),
+ ((-37.7,-19),32,'river',1.45,BUSH_RADIUS),
+ ((18.3,37.2),60,'river',1.45,BUSH_RADIUS),
+]
+for key in ('West','South'):
+ for j,angle in enumerate(ROOMS[key]['doors']):
+  BUSH_BLUE.append((point(key,j,-.15),angle,'clearing_'+key.lower(),1.25,BUSH_RADIUS))
+BUSH_BLUE += [
+ (point('Camp1',0,2),95,'magma',1.2,BUSH_RADIUS),
+ (point('Camp4',0,2),103,'azure',1.2,BUSH_RADIUS),
+ (point('Camp5',1,2),123,'centipedes',1.2,BUSH_RADIUS),
+ ((-87.5,50),15,'side_turn',1.5,BUSH_RADIUS),
+ ((-48,87.5),75,'side_turn',1.5,BUSH_RADIUS),
+ ((-87.5,15.5),15,'side_turn',1.4,BUSH_RADIUS),
+ ((-87.5,-20),15,'side_turn',1.4,BUSH_RADIUS),
+ ((-26,39),50,'crystal_neck',1.2,BUSH_RADIUS),
+ (point('Camp6',2,2),-113,'crab',1.2,BUSH_RADIUS),
+ ((-10,5),45,'mid_shore',1.35,BUSH_RADIUS),
+ ((-5,10),45,'mid_shore',1.35,BUSH_RADIUS),
+]
+BUSH_ACCESS_BLUE = [
+ [(-8,23),(-10,24)],
+ [(-39,-20),(-37.7,-19)],
+ [(19,39),(18.3,37.2)],
+ [(-16,14),(-13,9),(-10,5)],
+ [(-9,19),(-6,14),(-5,10)],
+ [(-27,38.5),(-26,39)],
+ [(-86.7,50.5),(-87.5,50)],
+ [(-50.2,86.7),(-48,87.5)],
+ [(-86.7,16.5),(-87.5,15.5)],
+ [(-86.7,-17.5),(-87.5,-20)],
+]
+
+# Only these separator islands receive trees. Each accepted island holds 3–5
 # trees; all remaining unwalkable ground is a readable mossy rock/ruin mass.
 GROVE_ANCHORS=[(-14.7,32),(-5.3,32),
  (-61,44),(-60,31),(-56,4),(-44,-3),(-29,-5),(-45,-25),(-24,31),(-34,65),(3,42),(7,68),(34,55),(1,29),
@@ -95,11 +144,11 @@ def grove_clusters(plan):
   for iz in range(-4,5):
    for ix in range(-4,5):
     p=(anchor[0]+ix*.95,anchor[1]+iz*.95)
-    if math.dist(p,anchor)>4.4 or p[0]-p[1]>=-14.5 or max(map(abs,p))>93:continue
+    if math.dist(p,anchor)>4.4 or p[0]-p[1]>=-10.5 or max(map(abs,p))>93:continue
     if plan.clearance(p)<1.40:continue
     candidates.append(p)
   candidates.sort(key=lambda p:(math.dist(p,anchor),p))
-  group=[];desired=6
+  group=[];desired=5
   for p in candidates:
    if any(math.dist(p,q)<3.65 for q in occupied) or any(math.dist(p,q)<2.0 for q in group):continue
    group.append(p)
@@ -111,7 +160,7 @@ def grove_clusters(plan):
 
 # Walls run up to the three permanent bridge decks; the two dynamic bridges
 # have wide openings aligned with their actual deck and bank approaches.
-SHORE_INTERVALS=[(-55,-29),(-21,-4),(4,21),(29,55)]
+SHORE_INTERVALS=[(-RIVER_END,-30),(-22,-4),(4,22),(30,RIVER_END)]
 SHORE_OFFSET=8.0
 SHORE_THICKNESS=1.0
 
@@ -201,7 +250,7 @@ def bake_navigation(data):
    if abs(b[1]-a[1])>1e-10:inside^=((a[1]>z)!=(b[1]>z))&(x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])
   mask[k:l,i:j]&=~(hit|inside)
  x=axis[None,:];z=axis[:,None];mask&=(np.abs(x)<=99.37)&(np.abs(z)<=99.37)
- river=np.abs(x-z)/math.sqrt(2)<data['river_half_width']+.6
+ river=(np.abs(x-z)/math.sqrt(2)<data['river_half_width']+.6)&(np.abs(x+z)<=2*RIVER_END)
  for p in data['bosses'].values():river&=np.hypot(x-p['X'],z+p['Y'])>14.6
  assert np.array_equal(mask,mask[::-1,::-1]),'Baked navigation lost 180-degree symmetry'
  return {'min':minimum,'step':step,'count':count,'radius':r,'static_runs':runs(mask),'river_runs':runs(river),'walkable_cells':int(mask.sum())}
