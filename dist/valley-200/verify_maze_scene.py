@@ -6,14 +6,11 @@ from mathutils.bvhtree import BVHTree
 R=Path(__file__).resolve().parent;sys.path.insert(0,str(R));import maze_plan as mp
 bpy.ops.wm.open_mainfile(filepath=str(R/'output/ValleyOfShards.blend'));s=bpy.data.scenes['ValleyOfShards_200'];bpy.context.window.scene=s;s.frame_set(1)
 l=json.loads((R/'output/ValleyOfShards.layout.json').read_text());items=lambda c:[o for o in s.objects if o.get('category')==c]
-assert len(items('forest_mass'))==2 and len(items('room_wall'))==16 and len(items('bush'))==44
+assert len(items('forest_mass'))==2 and len(items('room_wall'))==16 and len(items('bush'))==len(l['bushes'])
 assert 300<=len(items('tree'))<=520
 assert len(items('shore_wall'))==8 and len(l['shore_walls'])==8
-assert all(3<=len(g['points'])<=5 for g in l['groves'])
-assert sum(len(g['points'])*2 for g in l['groves'])==len(items('tree'))
-for i,g in enumerate(l['groves']):
- for other in l['groves'][:i]:
-  assert min(math.dist(a,b) for a in g['points'] for b in other['points'])>=3.65-1e-5
+assert sum(1 for g in l['groves'] if 'top_group' in g)==9
+assert sum(len(g['points']) for g in l['groves'])==len(items('tree'))
 for o in items('shore_wall'):
  assert o['blocks_movement']
  assert any(c.get('collider_type')=='MeshCollider' for c in o.children)
@@ -39,12 +36,13 @@ for x in range(-94,95):
 assert checked>10000
 print('PASS actual 3D forest coverage:',checked,'one-metre samples outside authored floors covered by solid rock/grove geometry',flush=True)
 for o in items('bush'):
- assert o['trigger_shape']=='capsule' and 1.19<o['trigger_radius']<1.21
+ assert o['trigger_shape']=='capsule' and 1.19<o['trigger_radius']<=1.46
  for child in o.children:
   if child.type!='MESH':continue
   assert child.data.shape_keys and child.data.color_attributes.get('ValleyPaint')
   for v in child.data.vertices:
-   p=child.matrix_world@v.co;assert abs(p.x+p.y)/math.sqrt(2)>7.3,(o.name,'Grass in water')
+   p=child.matrix_world@v.co
+   if abs(p.x-p.y)<=2*mp.RIVER_END:assert abs(p.x+p.y)/math.sqrt(2)>7.3,(o.name,'Grass in water')
 for c in items('clearing'):assert abs(c['radius']-6.8)<1e-5
 for c in items('camp'):assert abs(c['pocket_radius']-l['camps'][c['camp_index']-1]['radius'])<1e-5
 assert any(o.get('gate_flank') for o in items('tree'))

@@ -140,7 +140,7 @@ for part,groups in enumerate(parts):
  binary=struct.pack('<I',len(meta))+meta+payload;data=gzip.compress(binary,compresslevel=7);filename=f'data/map.{part:03d}.vmesh.gz';assert len(data)<25*1024*1024
  (OUT/filename).write_bytes(data);files.append({'url':filename,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'triangles':sum(len(b['index'])//3 for b in groups)})
  print('PART',part,len(binary),len(data),flush=True)
-manifest={'version':'200.10','coordinateSystem':'Three.js: X east, Y height, -Z north','sourceSha256':hashlib.sha256((ROOT/'output/ValleyOfShards.blend').read_bytes()).hexdigest(),'files':files,'materials':materials,'entities':entities,'actors':actors,'triangles':triangles,'sourceObjects':len(scene.objects),'animationCounts':motion_counts,'note':'Topology and object positions come from Blender. Procedural materials are adapted to vertex colours and web PBR shaders.'}
+manifest={'version':'200.11','coordinateSystem':'Three.js: X east, Y height, -Z north','sourceSha256':hashlib.sha256((ROOT/'output/ValleyOfShards.blend').read_bytes()).hexdigest(),'files':files,'materials':materials,'entities':entities,'actors':actors,'triangles':triangles,'sourceObjects':len(scene.objects),'animationCounts':motion_counts,'note':'Topology and object positions come from Blender. Procedural materials are adapted to vertex colours and web PBR shaders.'}
 (OUT/'scene.json').write_text(json.dumps(manifest,ensure_ascii=False,separators=(',',':')))
 (OUT/'layout.json').write_text((ROOT/'output/ValleyOfShards.layout.json').read_text())
 (OUT/'textures').mkdir(exist_ok=True)

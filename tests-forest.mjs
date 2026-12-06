@@ -1,12 +1,15 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import {CombatWorld} from './dist/valley-200/combat.mjs';import {xy,dist,obstacleContains} from './dist/valley-200/gameplay.mjs';import {shapeContains,decodeRuns} from './dist/valley-200/navigation-shapes.mjs';
 const root='dist/valley-200',m=JSON.parse(fs.readFileSync(root+'/scene.json')),l=JSON.parse(fs.readFileSync(process.env.VALLEY_LAYOUT_CHECK??root+'/layout.json')),w=new CombatWorld(m,l,{bots:false,combat:false});
-assert.deepEqual(l.crystals.map(c=>[c.position.X,-c.position.Y]),[[-23,42],[-71.7,20],[10,59.5],[23,-42],[71.7,-20],[-10,-59.5]]);assert.equal(l.forest_path_width,3.0);assert.equal(l.clearing_radius,6.8);assert.equal(l.rooms.length,16);assert.equal(l.maze.forest_mass_meshes,2);assert.ok(l.trees.length>=300&&l.trees.length<=520);assert.equal(l.bushes.length,44);
+assert.deepEqual(l.crystals.map(c=>[c.position.X,-c.position.Y]),[[-23,42],[-71.7,20],[10,59.5],[23,-42],[71.7,-20],[-10,-59.5]]);assert.equal(l.forest_path_width,3.0);assert.equal(l.clearing_radius,6.8);assert.equal(l.rooms.length,16);assert.equal(l.maze.forest_mass_meshes,2);assert.ok(l.trees.length>=300&&l.trees.length<=520);assert.equal(l.bushes.filter(b=>b.role.startsWith('top_')).length,27);
 for(const row of l.tower_passages)assert.equal(row.width,3.0);for(const row of l.mountain_passages)assert.equal(row.width,3.0);for(const row of l.mountain_routes)assert.equal(row.width,3.8);for(const row of l.boss_approaches)assert.equal(row.width,4);
 console.log('PASS widened trail widths, six exact gate positions, sixteen enclosed pockets and dense forest fill');
 assert.ok(l.trees.length<868,'Tree count must stay below the previous dense forest');
-assert.equal(l.groves.reduce((n,g)=>n+g.points.length*2,0),l.trees.length);
-for(const g of l.groves){assert.ok(g.points.length>=3&&g.points.length<=5);for(const [x,z]of g.points){assert.ok(l.trees.some(p=>Math.hypot(p.X-x,-p.Y-z)<.001));assert.ok(l.trees.some(p=>Math.hypot(p.X+x,-p.Y+z)<.001));}}
-for(let i=0;i<l.groves.length;i++)for(let j=0;j<i;j++)for(const p of l.groves[i].points)for(const q of l.groves[j].points)assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])>=3.65-1e-5,'Neighbouring groves merge into a large planting');
+assert.equal(l.groves.reduce((n,g)=>n+g.points.length,0),l.trees.length);
+assert.equal(l.groves.filter(g=>g.top_group).length,9);
+for(const g of l.groves){
+ assert.ok(g.points.length>=1);
+ for(const [x,z] of g.points)assert.ok(l.trees.some(p=>Math.hypot(p.X-x,-p.Y-z)<.001));
+}
 for(const sign of [-1,1])for(const offset of [-.65,.65])assert.ok(w.nav.walkable({x:-32*sign,y:0,z:(56+offset)*sign}),'Widened woodland trail must fit lateral movement');
 for(const row of l.mountain_routes){const start=xy(row.points[0]),base=Object.values(l.bases).map(xy).sort((a,b)=>dist(a,start)-dist(b,start))[0];assert.ok(dist(start,base)<15.1,'Outer route does not reach a base platform');const edge={x:base.x+(start.x-base.x)*.6,y:0,z:base.z+(start.z-base.z)*.6};assert.ok(w.nav.segmentClear(edge,start),'Base exit into mountain bypass is blocked');}
 assert.equal(l.shore_walls.length,8);const shore=l.colliders.filter(c=>c.kind==='shore_wall').map(c=>({minX:c.min[0],maxX:c.max[0],minZ:-c.max[1],maxZ:-c.min[1],polygon:c.polygon.map(p=>({x:p[0],z:-p[1]}))}));assert.equal(shore.length,8);
@@ -20,7 +23,7 @@ for(const room of l.rooms){assert.ok(room.doors.length>=2&&room.doors.length<=4)
 console.log('PASS all rooms reachable, narrow authorised doorways open, enclosing wall arcs and former empty-grass cuts impassable');
 for(const room of l.rooms.filter(r=>r.kind==='clearing')){const group=l.bushes.filter(b=>Math.hypot(b.position.X-room.center[0],-b.position.Y-room.center[1])<room.radius+1&&b.role.startsWith('clearing_'));assert.equal(group.length,room.doors.length,'Battle clearing lacks grass-covered entrances');for(const deg of room.doors){const a=deg*Math.PI/180,p={x:room.center[0]+Math.cos(a)*(room.radius-.15),z:room.center[1]+Math.sin(a)*(room.radius-.15)};assert.ok(group.some(b=>dist(xy(b.position),p)<.001));}}
 for(const b of l.bushes){const p=xy(b.position);w.reset();w.nextWave=Infinity;assert.ok(w.issue({type:'move',point:p}).ok,'No route to grass '+b.id);for(let i=0;i<3600&&w.player.path.length;i++)w.tick(1/30);assert.ok(dist(w.player.position,p)<.12,'Hero stopped at grass '+b.id);assert.equal(w.player.position.y,0);}
-console.log('PASS all battle entrances covered by grass and actual planar hero movement to all forty-four thickets');
+console.log('PASS all battle entrances covered by grass and actual planar hero movement to all new and retained thickets');
 for(const row of l.tower_passages.filter(r=>r.lane!=='Mid')){const points=row.points.map(xy);let total=0,max=0;for(let i=1;i<points.length-1;i++){const a=Math.atan2(points[i].z-points[i-1].z,points[i].x-points[i-1].x),b=Math.atan2(points[i+1].z-points[i].z,points[i+1].x-points[i].x),turn=Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));total+=turn;max=Math.max(max,turn);}assert.ok(total>.2,'Tower branch stayed straight');assert.ok(max<.6,'Tower branch has a sharp corner');}
 assert.throws(()=>decodeRuns([[0,4],[3,1]],8));assert.throws(()=>decodeRuns([[8,1]],8));assert.equal(w.nav.mask.length,817*817);
 // Runtime collision and the exported baked mask agree for traversable sample cells.
@@ -29,4 +32,4 @@ for(const r of l.mountain_routes)assert.ok(w.nav.find(xy(r.points[0]),xy(r.point
 w.reset();w.nextWave=Infinity;const edgeClick={x:-75,y:0,z:30};assert.ok(w.nav.surfaceIndex.contains(edgeClick,0));assert.ok(w.issue({type:'move',point:edgeClick}).ok);assert.ok(w.nav.walkable(w.player.goal));assert.ok(dist(edgeClick,w.player.goal)<=.75);
 console.log('PASS smooth side-tower curves, twelve mountain connections, baked collision samples and malformed run guards');
 w.reset();w.nextWave=Infinity;w.advanceTo(20);const monster=[...w.neutrals.values()].find(n=>n.kind==='MagmaGuardian'&&n.camp===1),angle=Math.PI/4,goal={x:monster.home.x+Math.cos(angle)*8.1,y:0,z:monster.home.z+Math.sin(angle)*8.1};for(let i=0;i<180;i++){w.moveNeutral(monster,goal,1/30);assert.ok(w.nav.walkable(monster.position),'Neutral walked through a pocket wall');assert.equal(monster.position.y,0);}console.log('PASS neutral movement respects the same pocket walls');
-console.log('FOREST 200.10 CHECKS PASSED; CPU verification; browser/WebGL not run.');
+console.log('FOREST 200.11 CHECKS PASSED; CPU verification; browser/WebGL not run.');

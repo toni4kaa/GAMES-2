@@ -214,6 +214,11 @@ def make_mass(ctx,plan):
  # Rock masses stop at the dry lip; the recessed river remains open water.
  x=axis[None,:];z=axis[:,None];dry=np.maximum(np.abs(x-z)/math.sqrt(2)-7.5,(np.abs(x+z)-2*mp.RIVER_END)/math.sqrt(2));limit=95-np.maximum(np.abs(x),np.abs(z))
  field=np.minimum(field,np.minimum(dry,limit))
+ ctx.group('ForestMass')
+ ctx.registry['mass_cells']=mass_half(ctx,axis,field,1)+mass_half(ctx,axis,field[::-1,::-1],-1)
+ return field,axis
+
+def mass_half(ctx,axis,field,sign):
  verts=[];faces=[];cache={};eligible=0
  def vert(x,z):
   k=(round(x,6),round(z,6))
@@ -246,16 +251,120 @@ def make_mass(ctx,plan):
  for e in edges.values():
   if e is None:continue
   a,b=e;k=len(verts);verts.extend([(verts[a][0],verts[a][1],-.20),(verts[b][0],verts[b][1],-.20)]);faces.append((a,b,k+1,k))
- ctx.group('ForestMass');before=G['snapshot'](ctx)
- obj=ctx.mesh('Solid mossy rock grove foundation',verts,faces,'Moss',smooth_faces=False);obj['category']='forest_mass';obj['blocks_movement']=True;obj['collider_type']='MeshCollider';obj['coverage_contract']='outside_surface_specs'
- G['mirror_created'](ctx,before,'Complete forest substrate')
- ctx.registry['mass_cells']=eligible*2
- return field,axis
+ obj=ctx.mesh('Solid mossy rock grove foundation',[(x*sign,y*sign,z) for x,y,z in verts],faces,'Moss',smooth_faces=False);obj['category']='forest_mass';obj['blocks_movement']=True;obj['collider_type']='MeshCollider';obj['coverage_contract']='outside_surface_specs'
+ return eligible
+
+def remove_plant(ctx,root):
+ for obj in root.children_recursive:
+  partner=ctx.scene.objects.get(obj.get('symmetric_partner',''))
+  if partner and 'symmetric_partner' in partner:del partner['symmetric_partner']
+ partner=ctx.scene.objects.get(root.get('symmetric_partner',''))
+ if partner:
+  if 'symmetric_partner' in partner:del partner['symmetric_partner']
+  if root.get('category')=='bush':partner['mirror_id']=0
+ for obj in reversed(root.children_recursive):bpy.data.objects.remove(obj,do_unlink=True)
+ bpy.data.objects.remove(root,do_unlink=True)
+
+def top_vegetation(ctx,base_plan):
+ top=ctx.lanes['Top']
+ def in_corridor(p):
+  return G['route_distance'](xy(p),top)<13.25 or math.dist(p,(-82,-82))<23
+ def positions(category):
+  return [(o,(float(o.location.x),float(-o.location.y))) for o in ctx.scene.objects if o.get('category')==category]
+ for category in ('tree','bush'):
+  for obj,p in positions(category):
+   if in_corridor(p):remove_plant(ctx,obj)
+
+ specs=list(base_plan.specs)
+ # Existing rock colliders and the river bound the grass-covered entrances.
+ colliders=G['export_colliders'](ctx)+ctx.registry['maze_colliders']
+ obstacles=[]
+ for c in colliders:
+  poly=[xy(p) for p in c['polygon']]
+  obstacles.extend(mp.capsule(a,b,.72,'edge') for a,b in zip(poly,poly[1:]+poly[:1]))
+ edges=mp.SurfacePlan(obstacles)
+ def dry(p):
+  return G['route_distance'](xy(p),ctx.river)>7.6
+ def clear(p):
+  return dry(p) and edges.clearance(p)>.14 and max(map(abs,p))<95
+ def access(p):
+  offsets=sorted(((i*.5,j*.5) for i in range(-14,15) for j in range(-14,15)),key=lambda d:d[0]**2+d[1]**2)
+  for dx,dz in offsets:
+   q=(p[0]+dx,p[1]+dz)
+   if base_plan.clearance(q)>-1.05:continue
+   if all(clear((p[0]+dx*i/12,p[1]+dz*i/12)) for i in range(13)):return q
+  return None
+ offset_grid=sorted(((i*.4,j*.4) for i in range(-7,8) for j in range(-7,8)),key=lambda d:d[0]**2+d[1]**2)
+ def reflect(p):
+  return (p[1],p[0])
+
+ def bush_site(p,planted):
+  if not clear(p) or G['route_distance'](xy(p),top)<6.15:return None
+  if any(math.dist(p,q)<2.6 for q in planted):return None
+  return access(p)
+
+ planted=[];dawn_bushes={}
+ ctx.group('TallGrass')
+ for i,(role,target,angle,half,radius) in enumerate(mp.TOP_BUSHES,1):
+  if role=='dawn_right':
+   p,q=dawn_bushes[target]
+  else:
+   for dx,dz in offset_grid:
+    p=(target[0]+dx,target[1]+dz)
+    q=bush_site(p,planted)
+    if q is None:continue
+    if role=='dawn_left':
+     counterpart=reflect(p)
+     other_access=bush_site(counterpart,planted+[p])
+     if other_access is None:continue
+     dawn_bushes[reflect(target)]=(counterpart,other_access)
+    break
+   else:raise ValueError(f'No dry grass entrance for {role} at {target}')
+  planted.append(p)
+  a=math.radians(angle);ux=half*math.cos(a);uz=half*math.sin(a)
+  specs.append(mp.capsule((p[0]-ux,p[1]-uz),(p[0]+ux,p[1]+uz),radius,'bush'))
+  if p!=q:specs.append(mp.capsule(p,q,1.2,'top_bush_access'))
+  root=G['create_bush'](ctx,(*xy(p),.075),1,80+i,half,radius)
+  root.rotation_euler.z=-a;root['bush_id']=44+i;root['mirror_id']=0;root['role']='top_'+role
+
+ plan=mp.SurfacePlan(specs)
+ ctx.group('Forest')
+ grove_id=100;dawn_firs={}
+ trees=[p for _,p in positions('tree')]
+ def fir_site(p,trees):
+  return clear(p) and plan.clearance(p)>=.64 and all(math.dist(p,q)>=1.85 for q in trees)
+ for role,group in mp.TOP_FIR_GROUPS:
+  grove_id+=1
+  for index,target in enumerate(group):
+   if role=='dawn_right':
+    p=dawn_firs[target]
+   else:
+    for dx,dz in offset_grid:
+     p=(target[0]+dx,target[1]+dz)
+     if not fir_site(p,trees):continue
+     if role=='dawn_left':
+      counterpart=reflect(p)
+      if not fir_site(counterpart,trees+[p]):continue
+      dawn_firs[reflect(target)]=counterpart
+     break
+    else:raise ValueError(f'No clear fir island for {role} at {target}')
+   trees.append(p)
+   root=create_fir(ctx,p,5.75+(index%3)*.3,grove_id*7+index)
+   root['grove_id']=grove_id;root['top_group']=role
+
+ groups={}
+ for tree,p in positions('tree'):
+  grove=groups.setdefault(tree['grove_id'],{'id':tree['grove_id'],'points':[]})
+  grove['points'].append(list(p))
+  if tree.get('top_group'):grove['top_group']=tree['top_group']
+ ctx.registry['groves']=list(groups.values())
+ ctx.registry['trees']=[xy(p) for _,p in positions('tree')]
+ ctx.registry['bushes']=[xy(p) for _,p in positions('bush')]
+ return plan
 
 def create_forest(ctx):
  create_shore_walls(ctx)
  plan=mp.SurfacePlan(surface_specs(ctx));ctx.surface_plan=plan
- field,axis=make_mass(ctx,plan)
  for room in mp.ROOMS_BLUE:room_walls(ctx,room)
  ctx.group('Forest');rng=random.Random(ctx.cfg.seed+77);positions=[];groves=[]
  clusters=mp.grove_clusters(plan)
@@ -278,8 +387,11 @@ def create_forest(ctx):
   angle=math.pi/2 if p[0]==-87 else 0;d=(math.cos(angle),math.sin(angle))
   if not all(plan.clearance((p[0]+d[0]*t,p[1]+d[1]*t))>1.25 for t in [-2,0,2]):continue
   before=G['snapshot'](ctx);G['create_wall'](ctx,'Inter-lane broken ruin',(*xy(p),0),3.4,-angle,True);G['mirror_created'](ctx,before,'Outer separator ruins');count+=2
- ctx.registry['forest_wall_count']=16+count;ctx.registry['tree_count']=len(positions)
- print('MAZE FOREST',len(positions),'firs;',len(ctx.registry['maze_colliders']),'wall arc colliders;',len(ctx.registry['bushes']),'grass pockets',flush=True)
+ ctx.registry['forest_wall_count']=16+count
+ ctx.surface_plan=top_vegetation(ctx,plan)
+ make_mass(ctx,ctx.surface_plan)
+ ctx.registry['tree_count']=len(ctx.registry['trees'])
+ print('MAZE FOREST',len(ctx.registry['trees']),'firs;',len(ctx.registry['maze_colliders']),'wall arc colliders;',len(ctx.registry['bushes']),'grass pockets',flush=True)
 
 def export_layout(ctx,validation):
  old=G['_old_export'];old(ctx,validation);p=ctx.cfg.output/'ValleyOfShards.layout.json';data=json.loads(p.read_text())
@@ -296,7 +408,7 @@ def export_layout(ctx,validation):
  for c in data['camps']:c['radius']=mp.CAMP_RADII[(c['id']-1)%6+1]
  data['clearing_radius']=mp.BATTLE_RADIUS;data['forest_path_width']=mp.TRAIL_WIDTH
  data['rooms']=mp.ROOMS_BLUE+mp.mirrored_rooms();data['surface_specs']=ctx.surface_plan.specs
- data['groves']=ctx.registry['groves'];data['shore_walls']=ctx.registry['shore_walls'];data['colliders']+=ctx.registry['maze_colliders'];data['maze']={'generation':'rotational_2010','forest_mass_meshes':2,'covered_cells':ctx.registry['mass_cells'],'tree_count':len(ctx.registry['trees']),'previous_tree_count':868,'grove_size':[3,5],'door_width':mp.DOOR_HALF_WIDTH*2,'no_open_grass':True}
+ data['schema']['bushes']=[[b['position']['X'],-b['position']['Y']] for b in data['bushes']];data['top_vegetation']=True;data['groves']=ctx.registry['groves'];data['shore_walls']=ctx.registry['shore_walls'];data['colliders']+=ctx.registry['maze_colliders'];data['maze']={'generation':'top_vegetation_2011','forest_mass_meshes':2,'covered_cells':ctx.registry['mass_cells'],'tree_count':len(ctx.registry['trees']),'previous_tree_count':868,'grove_size':[3,5],'door_width':mp.DOOR_HALF_WIDTH*2,'no_open_grass':True}
  print('BAKING MAZE NAVIGATION',flush=True);data['navigation']=mp.bake_navigation(data);p.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')));print('MAZE NAV BAKED',data['navigation']['count'],'x',data['navigation']['count'],data['navigation']['walkable_cells'],'walkable cells',flush=True)
 
 def install(g):

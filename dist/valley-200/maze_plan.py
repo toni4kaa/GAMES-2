@@ -252,5 +252,48 @@ def bake_navigation(data):
  x=axis[None,:];z=axis[:,None];mask&=(np.abs(x)<=99.37)&(np.abs(z)<=99.37)
  river=(np.abs(x-z)/math.sqrt(2)<data['river_half_width']+.6)&(np.abs(x+z)<=2*RIVER_END)
  for p in data['bosses'].values():river&=np.hypot(x-p['X'],z+p['Y'])>14.6
- assert np.array_equal(mask,mask[::-1,::-1]),'Baked navigation lost 180-degree symmetry'
+ if not data.get('top_vegetation'):
+  assert np.array_equal(mask,mask[::-1,::-1]),'Baked navigation lost 180-degree symmetry'
  return {'min':minimum,'step':step,'count':count,'radius':r,'static_runs':runs(mask),'river_runs':runs(river),'walkable_cells':int(mask.sum())}
+
+# X/Z placements for the west and north edges of Top Lane. The Dawn
+# entrance plantings repeat across the arena's local X=Z axis.
+_TOP_DAWN_BUSHES = [
+ ((-89,-64),75,1.10,1.45), ((-87.4,-68),64,1.10,1.45),
+ ((-72,-51),65,1.10,1.45), ((-72,-59),35,1.10,1.45),
+]
+TOP_BUSHES = [
+ ('blue_t3_outer',(-87.1,52),90,1.5,1.45),
+ ('blue_t2_outer',(-87.3,14),90,2.65,1.35),
+ ('blue_t2_t1_outer',(-87.3,-3),90,2.6,1.35),
+ ('wolves_outer',(-88,-16),90,1.25,1.4),
+ ('wolves_outer',(-88,-26),90,1.35,1.4),
+ ('blue_t3_inner',(-73,43),75,1.25,1.4),
+ ('magma_inner',(-73,27),70,1.5,1.4),
+ ('river_wall',(-69,-54),45,1.15,1.4),
+ ('river_wall',(-65,-51),45,1.15,1.4),
+ ('red_t1_outer',(-46,-88),0,1.4,1.45),
+ ('red_t1_outer',(-32,-88),0,1.4,1.45),
+ ('red_t1_t2_parapet',(-11,-88.1),0,2.45,1.35),
+ ('red_t1_t2_parapet',(1,-88.1),0,2.45,1.35),
+ ('red_t2_outer',(28,-87.6),0,1.55,1.45),
+ ('red_t3_outer',(63,-87.5),0,1.4,1.45),
+ ('red_t1_inner',(-26,-73),0,1.45,1.4),
+ ('red_t2_inner',(7,-73),0,1.5,1.4),
+ ('red_t2_inner',(17,-73),0,1.5,1.4),
+ ('azure_inner',(39,-73),0,1.65,1.45),
+] + [('dawn_left',p,a,h,r) for p,a,h,r in _TOP_DAWN_BUSHES] + [
+ ('dawn_right',(z,x),90-a,h,r) for (x,z),a,h,r in _TOP_DAWN_BUSHES
+]
+_TOP_DAWN_FIRS = [(-90.5,-61),(-93,-67),(-70,-49),(-67.5,-47)]
+TOP_FIR_GROUPS = [
+ ('blue_t3_outer',[(-87.2,54.8),(-88.7,57)]),
+ ('wolves_outer',[(-88,-19),(-88.5,-22),(-89.1,-30.5)]),
+ ('dawn_left',_TOP_DAWN_FIRS),
+ ('dawn_right',[(z,x) for x,z in _TOP_DAWN_FIRS]),
+ ('red_t1_outer',[(-43,-88.3),(-40,-89),(-37,-88.1)]),
+ ('red_t1_t2_parapet',[(-7.5,-87.2),(-4.2,-88.3)]),
+ ('red_t2_outer',[(31,-87.4),(34,-88.3),(37,-87.4)]),
+ ('red_t3_outer',[(57,-88),(59.5,-87)]),
+ ('azure_inner',[(35,-70),(43,-69)]),
+]

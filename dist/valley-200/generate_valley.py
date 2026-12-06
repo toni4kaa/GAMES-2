@@ -1827,7 +1827,7 @@ def create_bush(ctx,position,scale=1,variant=0,half_length=None,radius=None):
         root['concealment_zone']=True;root['trigger_radius']=radius;root['half_length']=half_length;root['trigger_shape']='capsule';root['allied_opacity']=.45
         rng=random.Random(ctx.cfg.seed+variant*997);verts=[];faces=[];colors=[]
         dark=srgb('35882E');mid=srgb('68B838');tip=srgb('8CE043')
-        for j in range(280):
+        for j in range(390 if variant>80 else 280):
             a=rng.uniform(0,2*PI);r=math.sqrt(rng.random())*radius*.91;cx=rng.uniform(-half_length,half_length)
             x=cx+math.cos(a)*r;y=math.sin(a)*r;theta=rng.uniform(0,2*PI);d=Vector((math.cos(theta),math.sin(theta),0));n=Vector((-d.y,d.x,0));h=rng.uniform(1.45,2.5);w=rng.uniform(.09,.19);base=Vector((x,y,0));k=len(verts)
             for f,spread,bend in [(0,.40,0),(.24,1.0,.05),(.54,.82,.15),(.80,.48,.30),(1,0,.43)]:
